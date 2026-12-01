@@ -110,6 +110,8 @@ protected:
     void onWSPing(const void* buffer, size_t size) override { SendPongAsync(buffer, size); }
     //! Handle WebSocket error notification
     void onWSError(const std::string& message) override { onError(asio::error::fault, "WebSocket error", message); }
+    //! Handle WebSocket received frame error notification: send the close frame with the status and disconnect
+    void onWSFrameError(int status, const std::string& message) override { onWSError(message); CloseAsync(status); }
 
 private:
     // Sync connect flag
