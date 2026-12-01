@@ -145,9 +145,9 @@ std::string WSClient::ReceiveText()
     std::vector<uint8_t> cache;
 
     // Receive WebSocket frame data
-    while (!_ws_final_received)
+    while (!_ws_final_received && !_ws_frame_error)
     {
-        while (!_ws_frame_received)
+        while (!_ws_frame_received && !_ws_frame_error)
         {
             size_t required = RequiredReceiveFrameSize();
             cache.resize(required);
@@ -156,9 +156,13 @@ std::string WSClient::ReceiveText()
                 return result;
             PrepareReceiveFrame(cache.data(), received);
         }
-        if (!_ws_final_received)
+        if (!_ws_final_received && !_ws_frame_error)
             PrepareReceiveFrame(nullptr, 0);
     }
+
+    // Received frame was rejected, the connection is being closed
+    if (_ws_frame_error)
+        return result;
 
     // Copy WebSocket frame data
     result.insert(result.end(), _ws_receive_final_buffer.data() + _ws_header_size, _ws_receive_final_buffer.data() + _ws_header_size + _ws_payload_size);
@@ -176,9 +180,9 @@ std::string WSClient::ReceiveText(const CppCommon::Timespan& timeout)
     std::vector<uint8_t> cache;
 
     // Receive WebSocket frame data
-    while (!_ws_final_received)
+    while (!_ws_final_received && !_ws_frame_error)
     {
-        while (!_ws_frame_received)
+        while (!_ws_frame_received && !_ws_frame_error)
         {
             size_t required = RequiredReceiveFrameSize();
             cache.resize(required);
@@ -187,9 +191,13 @@ std::string WSClient::ReceiveText(const CppCommon::Timespan& timeout)
                 return result;
             PrepareReceiveFrame(cache.data(), received);
         }
-        if (!_ws_final_received)
+        if (!_ws_final_received && !_ws_frame_error)
             PrepareReceiveFrame(nullptr, 0);
     }
+
+    // Received frame was rejected, the connection is being closed
+    if (_ws_frame_error)
+        return result;
 
     // Copy WebSocket frame data
     result.insert(result.end(), _ws_receive_final_buffer.data() + _ws_header_size, _ws_receive_final_buffer.data() + _ws_header_size + _ws_payload_size);
@@ -207,9 +215,9 @@ std::vector<uint8_t> WSClient::ReceiveBinary()
     std::vector<uint8_t> cache;
 
     // Receive WebSocket frame data
-    while (!_ws_final_received)
+    while (!_ws_final_received && !_ws_frame_error)
     {
-        while (!_ws_frame_received)
+        while (!_ws_frame_received && !_ws_frame_error)
         {
             size_t required = RequiredReceiveFrameSize();
             cache.resize(required);
@@ -218,9 +226,13 @@ std::vector<uint8_t> WSClient::ReceiveBinary()
                 return result;
             PrepareReceiveFrame(cache.data(), received);
         }
-        if (!_ws_final_received)
+        if (!_ws_final_received && !_ws_frame_error)
             PrepareReceiveFrame(nullptr, 0);
     }
+
+    // Received frame was rejected, the connection is being closed
+    if (_ws_frame_error)
+        return result;
 
     // Copy WebSocket frame data
     result.insert(result.end(), _ws_receive_final_buffer.data() + _ws_header_size, _ws_receive_final_buffer.data() + _ws_header_size + _ws_payload_size);
@@ -238,9 +250,9 @@ std::vector<uint8_t> WSClient::ReceiveBinary(const CppCommon::Timespan& timeout)
     std::vector<uint8_t> cache;
 
     // Receive WebSocket frame data
-    while (!_ws_final_received)
+    while (!_ws_final_received && !_ws_frame_error)
     {
-        while (!_ws_frame_received)
+        while (!_ws_frame_received && !_ws_frame_error)
         {
             size_t required = RequiredReceiveFrameSize();
             cache.resize(required);
@@ -249,9 +261,13 @@ std::vector<uint8_t> WSClient::ReceiveBinary(const CppCommon::Timespan& timeout)
                 return result;
             PrepareReceiveFrame(cache.data(), received);
         }
-        if (!_ws_final_received)
+        if (!_ws_final_received && !_ws_frame_error)
             PrepareReceiveFrame(nullptr, 0);
     }
+
+    // Received frame was rejected, the connection is being closed
+    if (_ws_frame_error)
+        return result;
 
     // Copy WebSocket frame data
     result.insert(result.end(), _ws_receive_final_buffer.data() + _ws_header_size, _ws_receive_final_buffer.data() + _ws_header_size + _ws_payload_size);

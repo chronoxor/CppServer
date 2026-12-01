@@ -276,6 +276,10 @@ void WebSocket::PrepareReceiveFrame(const void* buffer, size_t size)
 {
     const uint8_t* data = (const uint8_t*)buffer;
 
+    // Ignore the received data after a frame error: the connection is being closed
+    if (_ws_frame_error)
+        return;
+
     // Clear received data after WebSocket frame was processed
     if (_ws_frame_received)
     {
@@ -332,8 +336,6 @@ void WebSocket::PrepareReceiveFrame(const void* buffer, size_t size)
         {
             _ws_header_size = 2 + (mask ? 4 : 0);
             _ws_payload_size = payload;
-            _ws_receive_frame_buffer.reserve(_ws_header_size + _ws_payload_size);
-            _ws_receive_final_buffer.reserve(_ws_header_size + _ws_payload_size);
         }
         else if (payload == 126)
         {
@@ -350,8 +352,6 @@ void WebSocket::PrepareReceiveFrame(const void* buffer, size_t size)
             payload = (((size_t)_ws_receive_frame_buffer[2] << 8) | ((size_t)_ws_receive_frame_buffer[3] << 0));
             _ws_header_size = 4 + (mask ? 4 : 0);
             _ws_payload_size = payload;
-            _ws_receive_frame_buffer.reserve(_ws_header_size + _ws_payload_size);
-            _ws_receive_final_buffer.reserve(_ws_header_size + _ws_payload_size);
         }
         else if (payload == 127)
         {
@@ -365,11 +365,35 @@ void WebSocket::PrepareReceiveFrame(const void* buffer, size_t size)
                 }
             }
 
-            payload = (((size_t)_ws_receive_frame_buffer[2] << 56) | ((size_t)_ws_receive_frame_buffer[3] << 48) | ((size_t)_ws_receive_frame_buffer[4] << 40) | ((size_t)_ws_receive_frame_buffer[5] << 32) | ((size_t)_ws_receive_frame_buffer[6] << 24) | ((size_t)_ws_receive_frame_buffer[7] << 16) | ((size_t)_ws_receive_frame_buffer[8] << 8) | ((size_t)_ws_receive_frame_buffer[9] << 0));
+            // Read the 64-bit payload length as uint64_t, so it is not truncated on 32-bit platforms
+            uint64_t length = 0;
+            for (size_t i = 2; i < 10; ++i)
+                length = (length << 8) | _ws_receive_frame_buffer[i];
+
+            // The most significant bit of the 64-bit payload length must be 0 (RFC 6455, 5.2)
+            if ((length >> 63) != 0)
+            {
+                RejectReceiveFrame(WS_STATUS_PROTOCOL_ERROR, "Invalid WebSocket frame: the most significant bit of the payload length is set");
+                return;
+            }
+            if (length > _ws_max_message_size)
+            {
+                RejectReceiveFrame(WS_STATUS_MESSAGE_TOO_BIG, CppCommon::format("WebSocket frame payload size {} exceeds the message size limit {}", length, _ws_max_message_size));
+                return;
+            }
+
+            payload = (size_t)length;
             _ws_header_size = 10 + (mask ? 4 : 0);
             _ws_payload_size = payload;
-            _ws_receive_frame_buffer.reserve(_ws_header_size + _ws_payload_size);
-            _ws_receive_final_buffer.reserve(_ws_header_size + _ws_payload_size);
+        }
+
+        // Check the message size limit before any payload is buffered: the frame payload together
+        // with the already received fragments of the message must fit into the limit. The buffers
+        // are not reserved up front, they grow as the payload actually arrives.
+        if ((_ws_payload_size > _ws_max_message_size) || (_ws_receive_final_buffer.size() > _ws_max_message_size - _ws_payload_size))
+        {
+            RejectReceiveFrame(WS_STATUS_MESSAGE_TOO_BIG, CppCommon::format("WebSocket message size {} exceeds the limit {}", _ws_receive_final_buffer.size() + _ws_payload_size, _ws_max_message_size));
+            return;
         }
 
         // Prepare WebSocket frame mask
@@ -459,7 +483,7 @@ void WebSocket::PrepareReceiveFrame(const void* buffer, size_t size)
 
 size_t WebSocket::RequiredReceiveFrameSize()
 {
-    if (_ws_frame_received)
+    if (_ws_frame_received || _ws_frame_error)
         return 0;
 
     // Required WebSocket frame opcode and mask flag
@@ -487,6 +511,7 @@ void WebSocket::ClearWSBuffers()
 {
     _ws_frame_received = false;
     _ws_final_received = false;
+    _ws_frame_error = false;
     _ws_header_size = 0;
     _ws_payload_size = 0;
     _ws_receive_frame_buffer.clear();
@@ -497,6 +522,20 @@ void WebSocket::ClearWSBuffers()
 
     _ws_send_buffer.clear();
     *((uint32_t*)_ws_send_mask) = 0;
+}
+
+void WebSocket::RejectReceiveFrame(int status, const std::string& message)
+{
+    _ws_frame_error = true;
+    _ws_frame_received = false;
+    _ws_final_received = false;
+    _ws_header_size = 0;
+    _ws_payload_size = 0;
+    _ws_receive_frame_buffer.clear();
+    _ws_receive_final_buffer.clear();
+    *((uint32_t*)_ws_receive_mask) = 0;
+
+    onWSFrameError(status, message);
 }
 
 } // namespace WS

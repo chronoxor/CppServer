@@ -42,6 +42,14 @@ public:
     //! Pong frame
     static const uint8_t WS_PONG = 0x0A;
 
+    //! Close status code: protocol error
+    static const int WS_STATUS_PROTOCOL_ERROR = 1002;
+    //! Close status code: message too big
+    static const int WS_STATUS_MESSAGE_TOO_BIG = 1009;
+
+    //! Default maximal size of a received message (64 MiB)
+    static const size_t WS_DEFAULT_MAX_MESSAGE_SIZE = 64 * 1024 * 1024;
+
     WebSocket() { ClearWSBuffers(); InitWSNonce(); }
     WebSocket(const WebSocket&) = delete;
     WebSocket(WebSocket&&) = delete;
@@ -52,6 +60,16 @@ public:
 
     //! Get the WebSocket random nonce
     std::string_view ws_nonce() const noexcept { return std::string_view((char*)_ws_nonce.data(), _ws_nonce.size()); }
+
+    //! Get the maximal size of a received message
+    size_t ws_max_message_size() const noexcept { return _ws_max_message_size; }
+    //! Setup the maximal size of a received message
+    /*!
+        A received frame that makes the message bigger is rejected with the 1009 close status.
+
+        \param size - Maximal message size in bytes
+    */
+    void SetupWSMaxMessageSize(size_t size) noexcept { _ws_max_message_size = size; }
 
     //! Perform WebSocket client upgrade
     /*!
@@ -165,6 +183,16 @@ protected:
         \param message - Error message
     */
     virtual void onWSError(const std::string& message) {}
+    //! Handle WebSocket received frame error notification
+    /*!
+        Notification is called when a received frame violates the protocol
+        or the message size limit. Data received after the error is ignored
+        until the WebSocket buffers are cleared.
+
+        \param status - WebSocket close status (1002 or 1009)
+        \param message - Error message
+    */
+    virtual void onWSFrameError(int status, const std::string& message) { onWSError(message); }
 
 protected:
     //! Handshaked flag
@@ -176,6 +204,10 @@ protected:
     bool _ws_frame_received{false};
     //! Received final flag
     bool _ws_final_received{false};
+    //! Received frame error flag
+    bool _ws_frame_error{false};
+    //! Maximal size of a received message
+    size_t _ws_max_message_size{WS_DEFAULT_MAX_MESSAGE_SIZE};
     //! Received frame header size
     size_t _ws_header_size{0};
     //! Received frame payload size
@@ -202,6 +234,10 @@ protected:
         \param response - WebSocket upgrade HTTP response
     */
     virtual void SendResponse(const HTTP::HTTPResponse& response) {}
+
+private:
+    // Reject the received frame: clear the receive buffers and call onWSFrameError()
+    void RejectReceiveFrame(int status, const std::string& message);
 };
 
 } // namespace WS
