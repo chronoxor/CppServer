@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-option(CPPSERVER_SYSTEM_DEPENDENCIES "Build with system libraries (Linux only)" OFF)
+option(CPPSERVER_SYSTEM_DEPENDENCIES "Build with system libraries (Linux and FreeBSD)" OFF)
 
 # Global properties
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
@@ -8,8 +8,8 @@ set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 # Project name
 project(cppserver VERSION 1.0.6.0)
 
-if(CPPSERVER_SYSTEM_DEPENDENCIES AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  message(FATAL_ERROR "CPPSERVER_SYSTEM_DEPENDENCIES is supported only on Linux")
+if(CPPSERVER_SYSTEM_DEPENDENCIES AND NOT CMAKE_SYSTEM_NAME MATCHES "^(Linux|FreeBSD)$")
+  message(FATAL_ERROR "CPPSERVER_SYSTEM_DEPENDENCIES is supported only on Linux and FreeBSD")
 endif()
 
 # Doxygen
